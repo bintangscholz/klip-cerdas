@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Klip Cerdas - Cari Momen Terbaik dan Potong Video Jadi Klip 9:16</title>
+<script src="coi-serviceworker.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Anton&family=Poppins:wght@800&family=Bebas+Neue&family=Bangers&family=Luckiest+Guy&display=swap" rel="stylesheet">
+<meta name="description" content="Upload video dan transkrip, tulis prompt, Klip Cerdas mencari momen paling relevan lalu memotongnya jadi klip vertikal 9:16 langsung di browser. Gratis, tanpa install, video tidak dikirim ke server.">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(165deg,#eaf6ff,#ffffff 45%,#e0f2fe);color:#0b2a4a;min-height:100vh;padding:20px 14px 40px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:30px;text-align:center;color:#075985;margin:8px 0 6px}
+.sub{text-align:center;color:#33617f;font-size:14px;margin-bottom:18px;line-height:1.55}
+.card{background:#fff;border:1px solid #bae6fd;border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 6px 24px rgba(2,132,199,.08)}
+.card h2{font-size:17px;color:#075985;margin-bottom:10px}
+.drop{border:2px dashed #38bdf8;border-radius:14px;padding:26px 14px;text-align:center;cursor:pointer;background:#f0f9ff}
+.drop.over{background:#e0f2fe}
+.drop p{font-size:13px;color:#33617f;margin-top:6px;line-height:1.5}
+video{width:100%;border-radius:12px;margin-top:14px;display:none;background:#000;max-height:420px}
+label{font-size:13px;font-weight:600;color:#075985;display:block;margin:14px 0 5px}
+input[type=text],input[type=url],textarea,select{width:100%;padding:11px;border:1px solid #bae6fd;border-radius:10px;font-size:15px;background:#fff;color:#0b2a4a;font-family:inherit}
+textarea{min-height:110px;resize:vertical;line-height:1.5}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.col{flex:1;min-width:150px}
+button{width:100%;margin-top:16px;padding:15px;border:none;border-radius:12px;background:#0284c7;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.small{width:auto;margin-top:8px;padding:9px 14px;font-size:13px;background:#e0f2fe;color:#075985}
+button.green{background:#16a34a}
+.status{font-size:13px;margin-top:10px;min-height:18px;line-height:1.55;color:#33617f}
+.status.err{color:#b91c1c}
+.bar{height:12px;background:#e0f2fe;border-radius:99px;margin-top:14px;overflow:hidden;display:none}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#38bdf8,#22c55e);transition:width .3s}
+.clip{border:1px solid #bae6fd;border-radius:14px;padding:14px;margin-top:12px;background:#f8fcff}
+.clip .top{display:flex;gap:10px;align-items:flex-start}
+.clip input[type=checkbox]{width:20px;height:20px;margin-top:2px;flex:none}
+.score{flex:none;background:#0284c7;color:#fff;font-weight:800;border-radius:10px;padding:7px 10px;font-size:14px;text-align:center}
+.score small{display:block;font-size:10px;font-weight:600;opacity:.85}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:99px;padding:3px 9px;margin-left:6px;vertical-align:2px}
+.lolos{background:#dcfce7;color:#166534}
+.tidak{background:#fee2e2;color:#991b1b}
+.clip h3{font-size:15px;line-height:1.4}
+.meta{font-size:12.5px;color:#33617f;margin-top:3px}
+.teks{font-size:13.5px;line-height:1.6;margin-top:8px;color:#123c5e}
+.alasan{font-size:12.5px;line-height:1.55;margin-top:7px;color:#33617f}
+.judul{font-size:13.5px;margin-top:10px;line-height:1.55}
+.judul b{color:#075985}
+.clip video{max-height:480px}
+a.dl{display:none;text-align:center;margin-top:12px;padding:13px;border-radius:12px;background:#16a34a;color:#fff;font-weight:700;text-decoration:none;font-size:15px}
+ul.ringkas{margin:8px 0 0 18px;line-height:1.65;font-size:14px}
+.note{font-size:12.5px;color:#33617f;line-height:1.65;margin-top:14px}
+input[type=range]{width:100%;accent-color:#0284c7}
+.hidden{display:none}
+.vidwrap{position:relative}
+.subprev{position:absolute;left:6%;right:6%;bottom:16%;text-align:center;font-size:clamp(20px,6vw,38px);line-height:1.15;color:#fff;text-transform:uppercase;pointer-events:none;text-shadow:2px 2px 0 #000,-2px 2px 0 #000,2px -2px 0 #000,-2px -2px 0 #000,0 3px 0 #000}
+.subprev .kuning{color:#fde047}
+footer{text-align:center;font-size:12px;color:#5b82a0;margin-top:22px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Klip Cerdas</h1>
+<p class="sub">Cari momen terbaik dari video panjang pakai prompt kamu,<br>lalu potong jadi klip vertikal 9:16 siap posting. Semua proses di browser kamu.</p>
+
+<div class="card">
+<h2>1. Video</h2>
+<div class="drop" id="drop"><b>Pilih atau jatuhkan video di sini</b>
+<p>MP4, WebM, MOV. Video tidak dikirim ke server, semua diproses di perangkatmu.</p></div>
+<input type="file" id="file" accept="video/*" hidden>
+<div class="vidwrap"><video id="preview" controls playsinline></video><div class="subprev" id="subprev"></div></div>
+<label for="url">atau tempel link file video langsung</label>
+<div class="row">
+<div class="col" style="flex:3"><input type="url" id="url" placeholder="https://contoh.com/video.mp4"></div>
+<div class="col" style="flex:1"><button class="small" id="ambil" style="width:100%;margin-top:0;padding:12px">Ambil Video</button></div>
+</div>
+<p class="status" id="vstatus"></p>
+</div>
+
+<div class="card">
+<h2>2. Transkrip</h2>
+<p class="note" style="margin-top:0">Tempel transkrip videonya di sini. Paling bagus format SRT atau VTT dari YouTube Studio atau aplikasi caption, karena ada penanda waktunya. Transkrip polos juga bisa, nanti waktunya dibagi rata mengikuti durasi video.</p>
+<textarea id="transkrip" placeholder="Contoh SRT: 1, lalu 00:00:05,000 sampai 00:00:12,000, lalu isi kalimatnya"></textarea>
+<button class="small" id="pilihSrt">Upload File SRT atau VTT</button>
+<input type="file" id="srtfile" accept=".srt,.vtt,.txt,text/plain" hidden>
+<button class="small" id="contoh">Isi Contoh Transkrip</button>
+</div>
+
+<div class="card">
+<h2>3. Cari Momen</h2>
+<label for="prompt">Prompt kamu</label>
+<input type="text" id="prompt" placeholder="Misalnya: cari bagian paling lucu, atau momen motivasi soal uang">
+<div class="row">
+<div class="col"><label for="durasi">Panjang klip</label>
+<select id="durasi"><option value="15">Sekitar 15 detik</option><option value="30" selected>Sekitar 30 detik</option><option value="45">Sekitar 45 detik</option><option value="60">Sekitar 60 detik</option></select></div>
+<div class="col"><label for="gaya">Tampilan 9:16</label>
+<select id="gaya"><option value="crop" selected>Crop tengah, penuh layar</option><option value="blur">Latar blur, video utuh</option></select></div>
+<div class="col"><label for="fontsub">Subtitle gaya FYP</label>
+<select id="fontsub">
+<option value="tanpa">Tanpa Subtitle</option>
+<option value="Montserrat" selected>Montserrat ExtraBold</option>
+<option value="Anton">Anton</option>
+<option value="Poppins">Poppins ExtraBold</option>
+<option value="Bebas Neue">Bebas Neue</option>
+<option value="Bangers">Bangers, gaming komedi</option>
+<option value="Luckiest Guy">Luckiest Guy, gaming komedi</option>
+</select></div>
+</div>
+<p class="note">Subtitle tampil 3 kata bergantian, huruf kapital, putih outline hitam, kata kunci kuning, dibakar langsung ke klip hasil potong. Pilih Tanpa Subtitle kalau mau klip bersih tanpa teks. Putar video di atas untuk pratinjau subtitle setelah transkrip diisi.</p>
+<label for="ambang">Ambang lolos: skor minimal <span id="ambangVal">40</span></label>
+<input type="range" id="ambang" min="0" max="100" value="40">
+<button id="analisis">Cari Momen Terbaik</button>
+<p class="status" id="astatus"></p>
+</div>
+
+<div class="card hidden" id="ringkasCard">
+<h2>Ringkasan Video</h2>
+<ul class="ringkas" id="ringkas"></ul>
+</div>
+
+<div class="card hidden" id="hasilCard">
+<h2>Kandidat Klip</h2>
+<input type="text" id="cari" placeholder="Cari di kandidat klip, misalnya: uang">
+<p class="status" id="cstatus"></p>
+<div id="daftar"></div>
+<button id="potong" class="green">Potong Klip yang Dicentang</button>
+<div class="bar" id="bar"><i id="fill"></i></div>
+<p class="status" id="pstatus"></p>
+<p class="note">Mesin pemotong diunduh sekali sekitar 30 MB saat pertama memotong. Klip pendek jauh lebih cepat di HP. Kalau tombol unduh gagal di HP, tekan lama videonya lalu simpan.</p>
+</div>
+
+<footer>Klip Cerdas, dibuat oleh Bintang Scholz.<br>Gratis, tanpa iklan, video dan transkrip tidak dikirim ke server.</footer>
+</div>
+
+<script src="ffmpeg.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let videoFile=null,videoDur=0,ffmpeg=null,kandidat=[],cuesSimpan=[],kwSimpan=[];
+
+const drop=$('drop'),input=$('file');
+drop.onclick=()=>input.click();
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)setFile(f)});
+input.onchange=()=>{if(input.files[0])setFile(input.files[0])};
+function setFile(f){
+ videoFile=f;const v=$('preview');v.src=URL.createObjectURL(f);v.style.display='block';
+ $('vstatus').className='status';$('vstatus').textContent=f.name+' ('+(f.size/1048576).toFixed(1)+' MB). Sekarang isi transkrip dan prompt, lalu cari momennya.';
+ v.onloadedmetadata=()=>{videoDur=v.duration||0;if(videoDur)$('vstatus').textContent=f.name+' ('+(f.size/1048576).toFixed(1)+' MB, '+fmt(videoDur)+'). Sekarang isi transkrip dan prompt, lalu cari momennya.'};
+}
+function fmt(s){s=Math.max(0,Math.round(s));const m=Math.floor(s/60),d=s%60;return m+':'+String(d).padStart(2,'0')}
+
+$('ambil').onclick=async()=>{
+ const u=$('url').value.trim(),st=$('vstatus');st.className='status';
+ if(!u){st.textContent='Tempel linknya dulu ya.';return}
+ let host='';try{host=new URL(u).hostname.toLowerCase()}catch(e){st.className='status err';st.textContent='Linknya tidak valid. Periksa lagi ya.';return}
+ const sosmed=['youtube.com','youtu.be','tiktok.com','instagram.com','facebook.com','fb.watch','x.com','twitter.com','threads.net'];
+ if(sosmed.some(d=>host===d||host.endsWith('.'+d))){
+  st.className='status err';
+  st.textContent='Link dari YouTube, TikTok, Instagram, Facebook, atau X tidak bisa diambil langsung dari browser, karena situsnya melarang. Unduh dulu videonya pakai aplikasi atau cara yang kamu punya, lalu upload filenya di kotak atas. Cara itu pasti jalan.';
+  return;
+ }
+ st.textContent='Mengambil video dari link...';
+ try{
+  const r=await fetch(u);
+  if(!r.ok)throw new Error('server menjawab '+r.status);
+  const blob=await r.blob();
+  if(!blob.type.startsWith('video')&&!/\.(mp4|webm|mov|mkv)(\?|$)/i.test(u))throw new Error('link itu bukan file video langsung');
+  const name=(u.split('/').pop().split('?')[0]||'video.mp4');
+  setFile(new File([blob],name,{type:blob.type||'video/mp4'}));
+ }catch(e){
+  st.className='status err';
+  st.textContent='Gagal mengambil dari link itu. Biasanya karena servernya tidak mengizinkan diambil dari web lain. Upload file videonya langsung saja ya, itu pasti bisa.';
+ }
+};
+
+$('pilihSrt').onclick=()=>$('srtfile').click();
+$('srtfile').onchange=async()=>{const f=$('srtfile').files[0];if(f){$('transkrip').value=await f.text();$('astatus').textContent='Transkrip dari '+f.name+' sudah dimuat. Tinggal isi prompt lalu cari momen.'}};
+$('contoh').onclick=()=>{
+ $('transkrip').value=[
+ '1','00:00:00,000 --> 00:00:06,000','Halo semua, hari ini kita bahas cara mulai usaha dari nol tanpa modal besar.','',
+ '2','00:00:06,000 --> 00:00:13,000','Banyak orang gagal karena menunggu sempurna, padahal yang penting mulai dulu.','',
+ '3','00:00:13,000 --> 00:00:20,000','Ternyata rahasia penjual laris itu sederhana, mereka menjawab chat dengan cepat.','',
+ '4','00:00:20,000 --> 00:00:27,000','Kenapa pelanggan pergi? Karena harganya tidak jelas sejak awal.','',
+ '5','00:00:27,000 --> 00:00:34,000','Jangan pernah janji yang tidak bisa ditepati, kepercayaan itu mahal harganya.','',
+ '6','00:00:34,000 --> 00:00:42,000','Pertama kali dapat uang dari usaha sendiri rasanya luar biasa, berhasil juga akhirnya!','',
+ '7','00:00:42,000 --> 00:00:50,000','Kalau mau gratis belajar, tonton video ini sampai habis dan catat poin pentingnya.','',
+ '8','00:00:50,000 --> 00:00:58,000','Terima kasih sudah menonton, sampai jumpa di video berikutnya.'].join('\n');
+ if(!$('prompt').value)$('prompt').value='momen motivasi soal uang dan berhasil';
+ $('astatus').textContent='Contoh transkrip terisi. Upload videonya, atau langsung tekan Cari Momen Terbaik untuk lihat cara kerjanya.';
+};
+
+function parseWaktu(t){
+ const m=t.trim().match(/(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{1,3})/);
+ if(!m)return null;
+ return (+(m[1]||0))*3600+(+m[2])*60+(+m[3])+(+m[4].padEnd(3,'0'))/1000;
+}
+function parseTranskrip(teks){
+ const cues=[];const blok=teks.replace(/\r/g,'').split(/\n\s*\n/);
+ for(const b of blok){
+  const baris=b.split('\n').map(s=>s.trim()).filter(Boolean);
+  const i=baris.findIndex(s=>s.includes('-->'));
+  if(i>=0){
+   const parts=baris[i].split('-->');
+   const start=parseWaktu(parts[0]),end=parseWaktu(parts[1]);
+   const isi=baris.slice(i+1).join(' ').replace(/<[^>]+>/g,'').trim();
+   if(start!==null&&end!==null&&isi)cues.push({start,end,text:isi});
+  }
+ }
+ if(cues.length)return cues;
+ const potong=teks.split(/\n|(?<=[.!?])\s+/).map(s=>s.trim()).filter(s=>s.length>2);
+ const total=videoDur>0?videoDur:potong.length*6;
+ const per=total/Math.max(1,potong.length);
+ return potong.map((t,i)=>({start:i*per,end:(i+1)*per,text:t}));
+}
+
+const STOP=new Set('yang dan di ke dari untuk dengan ini itu ada tidak akan atau juga saya kamu dia mereka kita anda bisa sudah kalau karena tapi jadi pada dalam adalah cari bagian momen paling tentang tolong buatkan klip video detik soal'.split(' '));
+const HOOK=['ternyata','rahasia','jangan','kenapa','mengapa','cara','pertama','gagal','berhasil','uang','gratis','penting','wajib','harus','stop','berhenti','kesalahan','salah','benar','tips','trik','cepat','mudah','sulit','bahaya','viral','jutaan','miliar','terbaik','terburuk','selalu','tidak pernah','pernah','bukti','fakta','akhirnya','luar biasa','kaget','heran','ingat','dengar','lihat','bayangkan','misalnya','contohnya','kuncinya','intinya','alasannya','hasilnya'];
+function kataKunci(prompt){
+ return [...new Set(prompt.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>2&&!STOP.has(w)))];
+}
+function skorSegmen(teks,kw,start,totalDur){
+ const low=teks.toLowerCase();let skor=0;const alasan=[];
+ const cocok=kw.filter(w=>low.includes(w));
+ if(cocok.length){skor+=cocok.length*22;alasan.push('cocok prompt: '+cocok.join(', '))}
+ const hook=HOOK.filter(w=>low.includes(w));
+ if(hook.length){skor+=Math.min(hook.length,5)*9;alasan.push('kata pemicu: '+hook.slice(0,5).join(', '))}
+ const seru=(teks.match(/!/g)||[]).length,tanya=(teks.match(/\?/g)||[]).length;
+ if(seru){skor+=seru*6;alasan.push('ada seruan')}
+ if(tanya){skor+=tanya*7;alasan.push('ada pertanyaan pemancing')}
+ const kata=teks.split(/\s+/).length;
+ if(kata>=18&&kata<=70){skor+=10;alasan.push('isi padat')}
+ else if(kata<8){skor-=8;alasan.push('terlalu pendek')}
+ if(totalDur>0&&start<totalDur*0.15){skor+=6;alasan.push('di awal video')}
+ if(/\d/.test(teks)){skor+=5;alasan.push('ada angka konkret')}
+ return {skor:Math.max(0,Math.min(100,Math.round(skor))),alasan:alasan.join('. ')||'skor dasar dari isi segmen'};
+}
+function judulDari(teks){
+ let kalimat=teks.split(/(?<=[.!?])\s+/)[0].replace(/\s+/g,' ').trim();
+ if(kalimat.length>70)kalimat=kalimat.slice(0,67).trim()+'...';
+ return kalimat.charAt(0).toUpperCase()+kalimat.slice(1);
+}
+function captionDari(teks,judul,kw){
+ const tag=[...new Set([...kw,'klip','fyp','viral'])].slice(0,5).map(w=>'#'+w.replace(/[^a-z0-9]/g,'')).filter(t=>t.length>1).join(' ');
+ const ringkas=teks.length>180?teks.slice(0,177).trim()+'...':teks;
+ return judul+'\n\n'+ringkas+'\n\n'+tag;
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+$('ambang').oninput=()=>{$('ambangVal').textContent=$('ambang').value;renderDaftar()};
+$('analisis').onclick=()=>{
+ const st=$('astatus');st.className='status';
+ const teks=$('transkrip').value.trim();
+ if(!teks){st.className='status err';st.textContent='Isi transkripnya dulu ya. Tempel dari YouTube Studio, upload SRT, atau pakai contoh.';return}
+ const cues=parseTranskrip(teks);
+ if(!cues.length){st.className='status err';st.textContent='Transkripnya tidak terbaca. Coba format SRT, VTT, atau teks polos per baris.';return}
+ const kw=kataKunci($('prompt').value);cuesSimpan=cues;kwSimpan=kw;
+ const target=+$('durasi').value;
+ const totalDur=videoDur>0?videoDur:cues[cues.length-1].end;
+ const mentah=[];
+ for(let i=0;i<cues.length;i++){
+  let j=i,isi='';
+  while(j<cues.length&&(cues[j].end-cues[i].start)<target){isi+=(isi?' ':'')+cues[j].text;j++}
+  if(j===i){isi=cues[i].text;j=i+1}
+  const start=cues[i].start,end=cues[j-1].end;
+  if(end-start<4&&cues.length>1)continue;
+  const s=skorSegmen(isi,kw,start,totalDur);
+  const judul=judulDari(isi);
+  mentah.push({start,end,text:isi,skor:s.skor,alasan:s.alasan,judul,caption:captionDari(isi,judul,kw)});
+ }
+ mentah.sort((a,b)=>b.skor-a.skor);
+ kandidat=[];
+ for(const k of mentah){
+  if(kandidat.some(p=>k.start<p.end&&p.start<k.end))continue;
+  kandidat.push(k);
+  if(kandidat.length>=12)break;
+ }
+ kandidat.forEach((k,i)=>k.id=i);
+ const lolos=kandidat.filter(k=>k.skor>=$('ambang').value).length;
+ st.textContent='Ketemu '+kandidat.length+' kandidat klip dari '+cues.length+' segmen transkrip. '+lolos+' lolos ambang skor '+$('ambang').value+'. Centang yang mau dipotong, lalu tekan tombol potong di bawah.';
+ $('ringkas').innerHTML=kandidat.slice(0,5).map(k=>'<li><b>'+fmt(k.start)+'</b> '+escapeHtml(k.judul)+'</li>').join('');
+ $('ringkasCard').classList.remove('hidden');
+ $('hasilCard').classList.remove('hidden');
+ renderDaftar();
+ $('hasilCard').scrollIntoView({behavior:'smooth'});
+};
+
+function renderDaftar(){
+ if(!kandidat.length)return;
+ const q=$('cari').value.trim().toLowerCase();
+ const ambang=+$('ambang').value;
+ const tampil=kandidat.filter(k=>!q||(k.text+' '+k.judul+' '+k.alasan).toLowerCase().includes(q));
+ $('cstatus').textContent=q?('Hasil pencarian "'+q+'": '+tampil.length+' dari '+kandidat.length+' kandidat.'):kandidat.length+' kandidat, urut skor tertinggi.';
+ $('daftar').innerHTML=tampil.map(k=>{
+  const ok=k.skor>=ambang;
+  return '<div class="clip" id="clip-'+k.id+'"><div class="top">'
+  +'<input type="checkbox" class="pilih" data-id="'+k.id+'" '+(ok?'checked':'')+'>'
+  +'<div class="score">'+k.skor+'<small>SKOR</small></div>'
+  +'<div style="flex:1"><h3>'+escapeHtml(k.judul)+'<span class="badge '+(ok?'lolos':'tidak')+'">'+(ok?'Lolos':'Tidak lolos')+'</span></h3>'
+  +'<p class="meta">'+fmt(k.start)+' sampai '+fmt(k.end)+' ('+Math.round(k.end-k.start)+' detik)</p></div></div>'
+  +'<p class="teks">'+escapeHtml(k.text)+'</p>'
+  +'<p class="alasan">Alasan skor: '+escapeHtml(k.alasan)+'.</p>'
+  +'<p class="judul"><b>Judul saran:</b> '+escapeHtml(k.judul)+'</p>'
+  +'<button class="small salinJudul" data-id="'+k.id+'">Salin Judul</button> '
+  +'<button class="small salinCaption" data-id="'+k.id+'">Salin Caption</button>'
+  +'<video controls playsinline style="display:none"></video>'
+  +'<a class="dl" download="klip-'+(k.id+1)+'.mp4">Unduh Klip '+(k.id+1)+'</a>'
+  +'</div>';
+ }).join('')||'<p class="status">Tidak ada kandidat yang cocok dengan pencarian itu.</p>';
+ document.querySelectorAll('.salinJudul').forEach(b=>b.onclick=()=>salin(kandidat[+b.dataset.id].judul,b));
+ document.querySelectorAll('.salinCaption').forEach(b=>b.onclick=()=>salin(kandidat[+b.dataset.id].caption,b));
+}
+$('cari').oninput=renderDaftar;
+async function salin(teks,btn){
+ try{await navigator.clipboard.writeText(teks);const lama=btn.textContent;btn.textContent='Tersalin';setTimeout(()=>btn.textContent=lama,1500)}
+ catch(e){btn.textContent='Gagal menyalin'}
+}
+
+
+const FONTFILE={'Montserrat':'Montserrat.ttf','Anton':'Anton.ttf','Poppins':'Poppins.ttf','Bebas Neue':'BebasNeue.ttf','Bangers':'Bangers.ttf','Luckiest Guy':'LuckiestGuy.ttf'};
+function potongFrasa(cue){
+ const kata=cue.text.replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
+ const frasa=[];const dur=Math.max(0.3,cue.end-cue.start);
+ for(let i=0;i<kata.length;i+=3){
+  const grup=kata.slice(i,i+3);
+  frasa.push({start:cue.start+dur*(i/kata.length),end:cue.start+dur*Math.min(1,(i+3)/kata.length),kata:grup});
+ }
+ return frasa;
+}
+function kataKuning(w){
+ const bersih=w.toLowerCase().replace(/[^a-z0-9]/g,'');
+ return kwSimpan.includes(bersih)||HOOK.includes(bersih);
+}
+function buatAss(klip,font){
+ const fmtAss=s=>{s=Math.max(0,s);const j=Math.floor(s/3600),m=Math.floor(s%3600/60),d=(s%60).toFixed(2);return j+':'+String(m).padStart(2,'0')+':'+String(d).padStart(5,'0')};
+ let ass='[Script Info]\nScriptType: v4.00+\nPlayResX: 720\nPlayResY: 1280\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n';
+ ass+='Style: FYP,'+font+',58,&H00FFFFFF,&H0000FFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,5,0,2,40,40,300,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n';
+ for(const cue of cuesSimpan){
+  if(cue.end<=klip.start||cue.start>=klip.end)continue;
+  for(const f of potongFrasa(cue)){
+   const a=Math.max(0,f.start-klip.start),b=Math.min(klip.end-klip.start,f.end-klip.start);
+   if(b-a<0.12)continue;
+   const teks=f.kata.map(w=>{
+    const up=w.toUpperCase().replace(/[{}]/g,'');
+    return kataKuning(w)?'{\\c&H00FFFF&}'+up+'{\\c&HFFFFFF&}':up;
+   }).join(' ');
+   ass+='Dialogue: 0,'+fmtAss(a)+','+fmtAss(b)+',FYP,,0,0,0,,'+teks+'\n';
+  }
+ }
+ return ass;
+}
+function perbaruiPratinjau(){
+ const font=$('fontsub').value,el=$('subprev'),v=$('preview');
+ if(font==='tanpa'||!cuesSimpan.length){el.innerHTML='';return}
+ el.style.fontFamily="'"+font+"',sans-serif";
+ const t=v.currentTime||0;
+ const cue=cuesSimpan.find(c=>t>=c.start&&t<c.end);
+ if(!cue){el.innerHTML='';return}
+ const f=potongFrasa(cue).find(x=>t>=x.start&&t<x.end);
+ if(!f){el.innerHTML='';return}
+ el.innerHTML=f.kata.map(w=>kataKuning(w)?'<span class="kuning">'+escapeHtml(w)+'</span>':escapeHtml(w)).join(' ');
+}
+$('preview').addEventListener('timeupdate',perbaruiPratinjau);
+$('fontsub').onchange=perbaruiPratinjau;
+$('transkrip').addEventListener('input',()=>{
+ const teks=$('transkrip').value.trim();
+ if(teks){cuesSimpan=parseTranskrip(teks);kwSimpan=kataKunci($('prompt').value);perbaruiPratinjau()}
+});
+
+$('potong').onclick=async()=>{
+ const st=$('pstatus');st.className='status';
+ if(!videoFile){st.className='status err';st.textContent='Upload video dulu ya, baru klipnya bisa dipotong.';return}
+ const dipilih=[...document.querySelectorAll('.pilih:checked')].map(c=>kandidat[+c.dataset.id]);
+ if(!dipilih.length){st.className='status err';st.textContent='Centang minimal satu klip dulu ya.';return}
+ const btn=$('potong'),bar=$('bar'),fill=$('fill');
+ btn.disabled=true;bar.style.display='block';fill.style.width='3%';
+ let wakeLock=null;try{if(navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
+ try{
+  if(!ffmpeg){
+   st.textContent='Memuat mesin pemotong, tunggu sebentar. Unduhan pertama sekitar 30 MB.';
+   const {createFFmpeg,fetchFile}=FFmpeg;
+   ffmpeg=createFFmpeg({log:false,corePath:'https://bintangscholz.github.io/klip-cerdas/core-mt.js'});
+   await ffmpeg.load();ffmpeg._fetchFile=fetchFile;
+  }
+  const ext=(videoFile.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
+  const inp='input.'+ext;
+  ffmpeg.FS('writeFile',inp,await ffmpeg._fetchFile(videoFile));
+  let selesai=0;
+  for(const k of dipilih){
+   st.textContent='Memotong klip '+(k.id+1)+' dari '+fmt(k.start)+' sampai '+fmt(k.end)+'...';
+   const out='klip-'+k.id+'.mp4';
+   const gaya=$('gaya').value;
+   const fontsub=$('fontsub').value;
+   let subFilter='';
+   if(fontsub!=='tanpa'&&cuesSimpan.length){
+    const assName='sub-'+k.id+'.ass';
+    ffmpeg.FS('writeFile',assName,new TextEncoder().encode(buatAss(k,fontsub)));
+    const fontName=FONTFILE[fontsub];
+    try{ffmpeg.FS('stat',fontName)}catch(e){
+     const fr=await fetch('fonts/'+fontName);
+     ffmpeg.FS('writeFile',fontName,new Uint8Array(await fr.arrayBuffer()));
+    }
+    subFilter=",ass="+assName+":fontsdir=.";
+   }
+   const args=['-ss',String(k.start),'-to',String(k.end),'-i',inp];
+   if(gaya==='blur'){
+    args.push('-filter_complex','[0:v]split[a][b];[a]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=20:5[bg];[b]scale=720:1280:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1'+subFilter+'[v]','-map','[v]','-map','0:a?');
+   }else{
+    args.push('-vf','scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1'+subFilter,'-map','0:v','-map','0:a?');
+   }
+   args.push('-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',out);
+   ffmpeg.setProgress(({ratio})=>{if(ratio>0&&ratio<=1)fill.style.width=Math.round(((selesai+ratio)/dipilih.length)*100)+'%'});
+   await ffmpeg.run(...args);
+   const data=ffmpeg.FS('readFile',out);
+   const bytes=new Uint8Array(data.length);bytes.set(data);
+   const blob=new Blob([bytes],{type:'video/mp4'});
+   const url=URL.createObjectURL(blob);
+   const kotak=$('clip-'+k.id);
+   if(kotak){
+    const v=kotak.querySelector('video');v.src=url;v.style.display='block';
+    const dl=kotak.querySelector('a.dl');dl.href=url;dl.download='klip-'+(k.id+1)+'.mp4';dl.style.display='block';
+    dl.textContent='Unduh Klip '+(k.id+1)+' ('+(blob.size/1048576).toFixed(1)+' MB)';
+   }
+   try{ffmpeg.FS('unlink',out)}catch(e){}
+   selesai++;fill.style.width=Math.round((selesai/dipilih.length)*100)+'%';
+  }
+  try{ffmpeg.FS('unlink',inp)}catch(e){}
+  st.textContent='Beres. '+selesai+' klip sudah dipotong jadi 9:16, pratinjau dan tombol unduhnya ada di tiap klip di atas.';
+ }catch(err){
+  console.error(err);
+  st.className='status err';
+  st.textContent='Gagal memotong. Coba klip yang lebih pendek atau video yang lebih kecil. Detail: '+(err&&err.message?err.message:err);
+ }
+ try{if(wakeLock)await wakeLock.release()}catch(e){}
+ btn.disabled=false;
+};
+</script>
+</body>
+</html>
