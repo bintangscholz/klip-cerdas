@@ -397,6 +397,24 @@ function buatAss(klip,font){
  }
  return ass;
 }
+
+function buatDrawtext(klip,fontfile){
+ const bersih=s=>s.toUpperCase().replace(/[':\\%\[\],;]/g,'').trim();
+ const bagian=[];
+ for(const cue of cuesSimpan){
+  if(cue.end<=klip.start||cue.start>=klip.end)continue;
+  for(const f of potongFrasa(cue)){
+   const a=Math.max(0,f.start-klip.start),b=Math.min(klip.end-klip.start,f.end-klip.start);
+   if(b-a<0.12)continue;
+   const teks=bersih(f.kata.join(' '));
+   if(!teks)continue;
+   const warna=f.kata.some(kataKuning)?'yellow':'white';
+   bagian.push("drawtext=text='"+teks+"':fontfile="+fontfile+":fontsize=54:fontcolor="+warna+":borderw=5:bordercolor=black:x=(w-text_w)/2:y=h*0.72:enable='between(t,"+a.toFixed(2)+","+b.toFixed(2)+")'");
+  }
+ }
+ return bagian.length?','+bagian.join(','):'';
+}
+
 function perbaruiPratinjau(){
  const font=$('fontsub').value,el=$('subprev'),v=$('preview');
  if(font==='tanpa'||!cuesSimpan.length){el.innerHTML='';return}
@@ -441,14 +459,12 @@ $('potong').onclick=async()=>{
    const fontsub=$('fontsub').value;
    let subFilter='';
    if(fontsub!=='tanpa'&&cuesSimpan.length){
-    const assName='sub-'+k.id+'.ass';
-    ffmpeg.FS('writeFile',assName,new TextEncoder().encode(buatAss(k,fontsub)));
     const fontName=FONTFILE[fontsub];
     try{ffmpeg.FS('stat',fontName)}catch(e){
      const fr=await fetch('fonts/'+fontName);
      ffmpeg.FS('writeFile',fontName,new Uint8Array(await fr.arrayBuffer()));
     }
-    subFilter=",ass="+assName+":fontsdir=.";
+    subFilter=buatDrawtext(k,fontName);
    }
    const args=['-ss',String(k.start),'-to',String(k.end),'-i',inp];
    if(gaya==='blur'){
