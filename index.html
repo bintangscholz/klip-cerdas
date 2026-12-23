@@ -49,6 +49,9 @@ button.green{background:#16a34a}
 .judul b{color:#075985}
 .clip video{max-height:480px}
 a.dl{display:none;text-align:center;margin-top:12px;padding:13px;border-radius:12px;background:#16a34a;color:#fff;font-weight:700;text-decoration:none;font-size:15px}
+.rekom{border:2px solid #f59e0b;background:#fffbeb;border-radius:14px;padding:14px;margin-top:12px}
+.potensi{display:inline-block;font-size:11px;font-weight:800;border-radius:99px;padding:3px 10px;background:#f59e0b;color:#fff;vertical-align:2px;margin-left:6px}
+.potensi.tinggi{background:#dc2626}.potensi.sedang{background:#f59e0b}.potensi.rendah{background:#64748b}
 ul.ringkas{margin:8px 0 0 18px;line-height:1.65;font-size:14px}
 .note{font-size:12.5px;color:#33617f;line-height:1.65;margin-top:14px}
 input[type=range]{width:100%;accent-color:#0284c7}
@@ -112,6 +115,12 @@ footer{text-align:center;font-size:12px;color:#5b82a0;margin-top:22px;line-heigh
 <input type="range" id="ambang" min="0" max="100" value="40">
 <button id="analisis">Cari Momen Terbaik</button>
 <p class="status" id="astatus"></p>
+</div>
+
+<div class="card hidden" id="rekomCard">
+<h2>Rekomendasi Viral</h2>
+<p class="note" style="margin-top:0">Klip dengan potensi paling besar menurut skor momen, kata pemicu, dan kecocokan prompt. Urut dari yang tertinggi. Ini perkiraan dari isi transkrip, hasil akhir tetap tergantung video dan penonton.</p>
+<div id="rekom"></div>
 </div>
 
 <div class="card hidden" id="ringkasCard">
@@ -280,11 +289,49 @@ $('analisis').onclick=()=>{
  const lolos=kandidat.filter(k=>k.skor>=$('ambang').value).length;
  st.textContent='Ketemu '+kandidat.length+' kandidat klip dari '+cues.length+' segmen transkrip. '+lolos+' lolos ambang skor '+$('ambang').value+'. Centang yang mau dipotong, lalu tekan tombol potong di bawah.';
  $('ringkas').innerHTML=kandidat.slice(0,5).map(k=>'<li><b>'+fmt(k.start)+'</b> '+escapeHtml(k.judul)+'</li>').join('');
+ renderRekom();
  $('ringkasCard').classList.remove('hidden');
  $('hasilCard').classList.remove('hidden');
  renderDaftar();
  $('hasilCard').scrollIntoView({behavior:'smooth'});
 };
+
+
+function labelPotensi(skor){
+ if(skor>=75)return ['Potensi Tinggi','tinggi'];
+ if(skor>=50)return ['Potensi Sedang','sedang'];
+ return ['Potensi Rendah','rendah'];
+}
+function hookDari(k){
+ const kata=k.text.replace(/\s+/g,' ').trim().split(' ');
+ const awal=kata.slice(0,7).join(' ');
+ const low=k.text.toLowerCase();
+ if(low.includes('ternyata')||low.includes('rahasia'))return 'Buka dengan: Ternyata ini rahasianya...';
+ if(low.includes('jangan'))return 'Buka dengan: Jangan lakukan ini sebelum tahu...';
+ if(low.includes('kenapa')||low.includes('mengapa'))return 'Buka dengan pertanyaan: Kenapa bisa begini?';
+ if(low.includes('uang')||low.includes('gratis'))return 'Buka dengan: Cara dapat uang dari sini...';
+ if(low.includes('gagal'))return 'Buka dengan: Ini penyebab gagalnya...';
+ if(low.includes('berhasil'))return 'Buka dengan: Akhirnya berhasil juga...';
+ return 'Buka langsung pakai kalimat ini: '+awal+'...';
+}
+function renderRekom(){
+ const top=kandidat.slice(0,5);
+ $('rekom').innerHTML=top.map((k,i)=>{
+  const lp=labelPotensi(k.skor);
+  return '<div class="rekom"><h3 style="font-size:15px;line-height:1.4">Rekomendasi '+(i+1)+': '+escapeHtml(k.judul)
+  +'<span class="potensi '+lp[1]+'">'+lp[0]+' - Skor '+k.skor+'</span></h3>'
+  +'<p class="meta">'+fmt(k.start)+' sampai '+fmt(k.end)+' ('+Math.round(k.end-k.start)+' detik)</p>'
+  +'<p class="alasan"><b>Kenapa berpotensi:</b> '+escapeHtml(k.alasan)+'.</p>'
+  +'<p class="alasan"><b>Saran hook pembuka:</b> '+escapeHtml(hookDari(k))+'</p>'
+  +'<p class="judul"><b>Saran judul:</b> '+escapeHtml(k.judul)+'</p>'
+  +'<button class="small lompat" data-id="'+k.id+'">Lihat Klip Ini</button></div>';
+ }).join('');
+ document.querySelectorAll('.lompat').forEach(b=>b.onclick=()=>{
+  const el=$('clip-'+b.dataset.id);
+  if(el){el.scrollIntoView({behavior:'smooth',block:'center'});const c=el.querySelector('.pilih');if(c)c.checked=true}
+ });
+ $('rekomCard').classList.remove('hidden');
+}
 
 function renderDaftar(){
  if(!kandidat.length)return;
