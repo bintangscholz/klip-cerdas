@@ -7,7 +7,7 @@
 <script src="coi-serviceworker.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Anton&family=Poppins:wght@800&family=Bebas+Neue&family=Bangers&family=Luckiest+Guy&display=swap" rel="stylesheet">
-<meta name="description" content="Upload video dan transkrip, tulis prompt, Klip Cerdas mencari momen paling relevan lalu memotongnya jadi klip vertikal 9:16 langsung di browser. Gratis, tanpa install, video tidak dikirim ke server.">
+<meta name="description" content="Upload video, transkrip dibuat otomatis, tulis prompt, Klip Cerdas mencari momen paling relevan lalu memotongnya jadi klip vertikal 9:16 langsung di browser. Gratis, tanpa install, video tidak dikirim ke server.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:linear-gradient(165deg,#eaf6ff,#ffffff 45%,#e0f2fe);color:#0b2a4a;min-height:100vh;padding:20px 14px 40px}
@@ -83,8 +83,19 @@ footer{text-align:center;font-size:12px;color:#5b82a0;margin-top:22px;line-heigh
 
 <div class="card">
 <h2>2. Transkrip</h2>
-<p class="note" style="margin-top:0">Tempel transkrip videonya di sini. Paling bagus format SRT atau VTT dari YouTube Studio atau aplikasi caption, karena ada penanda waktunya. Transkrip polos juga bisa, nanti waktunya dibagi rata mengikuti durasi video.</p>
-<textarea id="transkrip" placeholder="Contoh SRT: 1, lalu 00:00:05,000 sampai 00:00:12,000, lalu isi kalimatnya"></textarea>
+<p class="note" style="margin-top:0">Paling gampang: upload video di atas, lalu tekan tombol hijau ini. Web akan mendengarkan suara videonya dan menulis transkripnya sendiri, lengkap dengan penanda waktu. Kamu tidak perlu salin tempel apa pun.</p>
+<label for="kualitas">Kualitas dengar</label>
+<select id="kualitas">
+<option value="Xenova/whisper-tiny" selected>Cepat, unduhan pertama sekitar 43 MB</option>
+<option value="Xenova/whisper-base">Lebih Akurat, unduhan pertama sekitar 77 MB</option>
+</select>
+<button id="autoTranskrip" class="green">Buat Transkrip Otomatis</button>
+<div class="bar" id="tbar"><i id="tfill"></i></div>
+<p class="status" id="tstatus"></p>
+<p class="note">Unduhan model hanya sekali, sesudah itu tersimpan di browser dan prosesnya jalan di perangkatmu, suara video tidak dikirim ke mana pun. Video panjang prosesnya lama di HP, coba dulu potongan di bawah 10 menit. Hasil dengarnya bisa ada yang salah, terutama kalau suara ramai atau musiknya kencang, jadi cek sekilas sebelum potong.</p>
+<label for="transkrip">Hasil transkrip, atau tempel sendiri</label>
+<p class="note" style="margin-top:0">Kalau sudah punya transkrip SRT atau VTT dari YouTube Studio atau aplikasi caption, tempel atau upload saja di sini. Transkrip polos juga bisa, nanti waktunya dibagi rata mengikuti durasi video.</p>
+<textarea id="transkrip" placeholder="Hasil transkrip otomatis akan muncul di sini. Atau tempel transkrip kamu sendiri."></textarea>
 <button class="small" id="pilihSrt">Upload File SRT atau VTT</button>
 <input type="file" id="srtfile" accept=".srt,.vtt,.txt,text/plain" hidden>
 <button class="small" id="contoh">Isi Contoh Transkrip</button>
@@ -442,12 +453,8 @@ $('potong').onclick=async()=>{
  btn.disabled=true;bar.style.display='block';fill.style.width='3%';
  let wakeLock=null;try{if(navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
  try{
-  if(!ffmpeg){
-   st.textContent='Memuat mesin pemotong, tunggu sebentar. Unduhan pertama sekitar 30 MB.';
-   const {createFFmpeg,fetchFile}=FFmpeg;
-   ffmpeg=createFFmpeg({log:false,corePath:'https://bintangscholz.github.io/klip-cerdas/core-mt.js'});
-   await ffmpeg.load();ffmpeg._fetchFile=fetchFile;
-  }
+  if(!ffmpeg)st.textContent='Memuat mesin pemotong, tunggu sebentar. Unduhan pertama sekitar 30 MB.';
+  await muatFFmpeg();
   const ext=(videoFile.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
   const inp='input.'+ext;
   ffmpeg.FS('writeFile',inp,await ffmpeg._fetchFile(videoFile));
@@ -494,6 +501,88 @@ $('potong').onclick=async()=>{
   console.error(err);
   st.className='status err';
   st.textContent='Gagal memotong. Coba klip yang lebih pendek atau video yang lebih kecil. Detail: '+(err&&err.message?err.message:err);
+ }
+ try{if(wakeLock)await wakeLock.release()}catch(e){}
+ btn.disabled=false;
+};
+
+async function muatFFmpeg(){
+ if(ffmpeg)return ffmpeg;
+ const {createFFmpeg,fetchFile}=FFmpeg;
+ ffmpeg=createFFmpeg({log:false,corePath:'https://bintangscholz.github.io/klip-cerdas/core-mt.js'});
+ await ffmpeg.load();ffmpeg._fetchFile=fetchFile;
+ return ffmpeg;
+}
+
+let pendengar={},modulDengar=null;
+function fmtSrt(s){
+ s=Math.max(0,s);
+ const j=Math.floor(s/3600),m=Math.floor(s%3600/60),d=Math.floor(s%60),ms=Math.round((s-Math.floor(s))*1000);
+ return String(j).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(d).padStart(2,'0')+','+String(ms).padStart(3,'0');
+}
+$('autoTranskrip').onclick=async()=>{
+ const st=$('tstatus'),btn=$('autoTranskrip'),bar=$('tbar'),fill=$('tfill');
+ st.className='status';
+ if(!videoFile){st.className='status err';st.textContent='Upload videonya dulu di kotak nomor 1 ya, baru web bisa mendengarkan suaranya.';return}
+ if(videoDur>900){st.className='status err';st.textContent='Videonya lebih dari 15 menit, terlalu berat untuk didengar di HP dan bisa gagal di tengah. Potong dulu videonya jadi bagian di bawah 10 menit, lalu upload bagian itu.';return}
+ btn.disabled=true;bar.style.display='block';fill.style.width='2%';
+ let wakeLock=null;try{if(navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen')}catch(e){}
+ const mulai=Date.now();
+ const detik=()=>Math.round((Date.now()-mulai)/1000);
+ try{
+  st.textContent='Menyiapkan suara videonya...';
+  await muatFFmpeg();
+  const ext=(videoFile.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp4';
+  const inp='dengar.'+ext;
+  ffmpeg.FS('writeFile',inp,await ffmpeg._fetchFile(videoFile));
+  await ffmpeg.run('-i',inp,'-vn','-ac','1','-ar','16000','-f','wav','suara.wav');
+  const wav=ffmpeg.FS('readFile','suara.wav');
+  try{ffmpeg.FS('unlink',inp);ffmpeg.FS('unlink','suara.wav')}catch(e){}
+  const bytes=new Uint8Array(wav.length);bytes.set(wav);
+  const ac=new (window.AudioContext||window.webkitAudioContext)({sampleRate:16000});
+  const buf=await ac.decodeAudioData(bytes.buffer);
+  const audio=buf.getChannelData(0);
+  const model=$('kualitas').value;
+  if(!pendengar[model]){
+   st.textContent='Mengunduh telinga webnya, sekali saja. Sesudah ini tersimpan di browser...';
+   if(!modulDengar)modulDengar=await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
+   const berkas={};
+   pendengar[model]=await modulDengar.pipeline('automatic-speech-recognition',model,{
+    quantized:true,
+    progress_callback:p=>{
+     if(p.status==='progress'&&p.total){
+      berkas[p.file]={loaded:p.loaded,total:p.total};
+      let l=0,t=0;for(const k in berkas){l+=berkas[k].loaded;t+=berkas[k].total}
+      const persen=t?Math.round(l/t*100):0;
+      fill.style.width=Math.max(2,Math.round(persen*0.7))+'%';
+      st.textContent='Mengunduh telinga webnya... '+persen+'% ('+(l/1048576).toFixed(0)+' dari '+(t/1048576).toFixed(0)+' MB). Sekali saja, sesudah ini tersimpan.';
+     }
+    }
+   });
+  }
+  fill.style.width='75%';
+  st.textContent='Sedang mendengarkan dan menulis transkripnya. Video '+(videoDur?fmt(videoDur):'')+' bisa butuh beberapa menit di HP, jangan tutup halamannya ya.';
+  const hasil=await pendengar[model](audio,{
+   language:'indonesian',task:'transcribe',return_timestamps:true,
+   chunk_length_s:30,stride_length_s:5
+  });
+  let cues=[];
+  if(hasil&&Array.isArray(hasil.chunks)){
+   cues=hasil.chunks.map(c=>({start:c.timestamp[0]||0,end:(c.timestamp[1]!=null?c.timestamp[1]:(c.timestamp[0]||0)+4),text:(c.text||'').trim()})).filter(c=>c.text);
+  }
+  if(!cues.length&&hasil&&hasil.text&&hasil.text.trim()){
+   cues=[{start:0,end:videoDur||10,text:hasil.text.trim()}];
+  }
+  if(!cues.length)throw new Error('tidak ada suara bicara yang terdengar jelas di video itu');
+  $('transkrip').value=cues.map((c,i)=>(i+1)+'\n'+fmtSrt(c.start)+' --> '+fmtSrt(c.end)+'\n'+c.text).join('\n\n');
+  $('transkrip').dispatchEvent(new Event('input'));
+  fill.style.width='100%';
+  st.textContent='Beres, transkripnya sudah tertulis di kotak bawah, ada '+cues.length+' bagian berwaktu. Prosesnya '+detik()+' detik. Sekarang tulis prompt di nomor 3, lalu tekan Cari Momen Terbaik.';
+  $('prompt').scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(err){
+  console.error(err);
+  st.className='status err';
+  st.textContent='Gagal membuat transkrip otomatis. Coba video yang lebih pendek dan suaranya jelas, atau tempel transkrip sendiri di kotak bawah. Detail: '+(err&&err.message?err.message:err);
  }
  try{if(wakeLock)await wakeLock.release()}catch(e){}
  btn.disabled=false;
